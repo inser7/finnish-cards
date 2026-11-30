@@ -5,10 +5,11 @@ export type SavedProgress = {
   ruFirst: boolean
   hideKnown: boolean
   cat: string
+  autoSpeak: boolean
 }
 
 export function loadProgress(validCats: readonly string[]): SavedProgress {
-  const fallback: SavedProgress = { known: [], ruFirst: false, hideKnown: false, cat: "all" }
+  const fallback: SavedProgress = { known: [], ruFirst: false, hideKnown: false, cat: "all", autoSpeak: false }
   try {
     if (typeof localStorage === "undefined") return fallback
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -24,6 +25,7 @@ export function loadProgress(validCats: readonly string[]): SavedProgress {
       ruFirst: rec.ruFirst === true,
       hideKnown: rec.hideKnown === true,
       cat,
+      autoSpeak: rec.autoSpeak === true,
     }
   } catch {
     return fallback

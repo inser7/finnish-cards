@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from "react"
 import { CATS, CATEGORIES, WORDS, type Word } from "./loadWords.ts"
+import { mainFinnishPhrase, speakFinnish, speechSupported, watchVoices } from "./speech.ts"
 import { loadProgress, saveProgress } from "./storage.ts"
+
+function filterVisible(list: readonly Word[], category: string, hide: boolean, knownSet: ReadonlySet<string>): Word[] {
+  return list.filter((item) => (category === "all" || item.cat === category) && (!hide || !knownSet.has(item.fi)))
+}
 
 type Counts = {
   total: number
@@ -51,12 +56,36 @@ function shuffled<T>(list: readonly T[]): T[] {
   return copy
 }
 
-function Face({ showFi, word, action }: { showFi: boolean; word: Word; action: string }) {
+function SpeakButton({ fi, quiet, inline }: { fi: string; quiet?: boolean; inline?: boolean }) {
+  return (
+    <button
+      type="button"
+      className={inline ? "speak speak-inline" : "speak"}
+      tabIndex={quiet ? -1 : 0}
+      aria-hidden={quiet ? true : undefined}
+      aria-label="Произнести"
+      data-phrase={mainFinnishPhrase(fi)}
+      onClick={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        speakFinnish(fi)
+      }}
+    >
+      <span aria-hidden="true">🔊</span>
+    </button>
+  )
+}
+
+function Face({ showFi, word, action, quiet }: { showFi: boolean; word: Word; action: string; quiet?: boolean }) {
+  const canSpeak = speechSupported()
   return (
     <>
       <span className="face-kicker">{showFi ? "Suomi" : "Русский"}</span>
-      <span className="face-word" lang={showFi ? "fi" : "ru"}>
-        {showFi ? word.fi : word.ru}
+      <span className="word-row">
+        <span className="face-word" lang={showFi ? "fi" : "ru"}>
+          {showFi ? word.fi : word.ru}
+        </span>
+        {canSpeak ? <SpeakButton fi={word.fi} quiet={quiet} /> : null}
       </span>
       {showFi && word.hint ? <span className="face-hint">[{word.hint}]</span> : null}
       <span className="face-action">{action}</span>
@@ -77,25 +106,33 @@ function FlashCard({
 }) {
   const showingFi = ruFirst ? flipped : !flipped
   return (
-    <button
-      type="button"
+    <div
       id="card"
       className={flipped ? "card flipped" : "card"}
       data-fi={word.fi}
       data-showing={showingFi ? "fi" : "ru"}
       data-shown={showingFi ? word.fi : word.ru}
+      role="button"
+      tabIndex={0}
       aria-pressed={flipped}
       onClick={onFlip}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault()
+          onFlip()
+        }
+      }}
     >
       <span className="card-inner">
         <span className="card-face card-front" aria-hidden={flipped}>
-          <Face showFi={!ruFirst} word={word} action="Нажми, чтобы перевернуть" />
+          <Face showFi={!ruFirst} word={word} action="Нажми, чтобы перевернуть" quiet={flipped} />
         </span>
         <span className="card-face card-back" aria-hidden={!flipped}>
-          <Face showFi={ruFirst} word={word} action="Нажми, чтобы скрыть" />
+          <Face showFi={ruFirst} word={word} action="Нажми, чтобы скрыть" quiet={!flipped} />
         </span>
       </span>
-    </button>
+    </div>
   )
 }
 
@@ -108,7 +145,10 @@ export default function App() {
   const [flipped, setFlipped] = useState(false)
   const [known, setKnown] = useState<string[]>(boot.known)
   const [hideKnown, setHideKnown] = useState(boot.hideKnown)
+  const [autoSpeak, setAutoSpeak] = useState(boot.autoSpeak)
   const [menuOpen, setMenuOpen] = useState(false)
+
+  useEffect(() => watchVoices(), [])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -120,12 +160,12 @@ export default function App() {
   }, [menuOpen])
 
   useEffect(() => {
-    saveProgress({ known, ruFirst, hideKnown, cat })
-  }, [known, ruFirst, hideKnown, cat])
+    saveProgress({ known, ruFirst, hideKnown, cat, autoSpeak })
+  }, [known, ruFirst, hideKnown, cat, autoSpeak])
 
   const knownSet = useMemo(() => new Set(known), [known])
   const visible = useMemo(
-    () => deck.filter((word) => (cat === "all" || word.cat === cat) && (!hideKnown || !knownSet.has(word.fi))),
+    () => filterVisible(deck, cat, hideKnown, knownSet),
     [deck, cat, hideKnown, knownSet],
   )
   const safeIdx = visible.length ? idx % visible.length : 0
@@ -146,8 +186,10 @@ export default function App() {
 
   const go = (delta: number) => {
     if (!visible.length) return
+    const next = (safeIdx + delta + visible.length) % visible.length
     setFlipped(false)
-    setIdx((safeIdx + delta + visible.length) % visible.length)
+    setIdx(next)
+    if (autoSpeak) speakFinnish(visible[next]?.fi ?? "")
   }
 
   const mark = (learned: boolean) => {
@@ -160,7 +202,16 @@ export default function App() {
       return prev
     })
     setFlipped(false)
-    if (!(learned && hideKnown)) setIdx((safeIdx + 1) % Math.max(length, 1))
+    let nextFi = ""
+    if (learned && hideKnown) {
+      const remaining = visible.filter((item) => item.fi !== currentFi)
+      nextFi = remaining.length ? (remaining[safeIdx % remaining.length]?.fi ?? "") : ""
+    } else {
+      const next = (safeIdx + 1) % Math.max(length, 1)
+      setIdx(next)
+      nextFi = visible[next]?.fi ?? ""
+    }
+    if (autoSpeak && nextFi) speakFinnish(nextFi)
   }
 
   const progress = word ? `Карточка ${safeIdx + 1} из ${visible.length}.` : ""
@@ -204,6 +255,10 @@ export default function App() {
                   setCat(item.value)
                   setIdx(0)
                   setFlipped(false)
+                  if (autoSpeak) {
+                    const next = filterVisible(deck, item.value, hideKnown, knownSet)[0]
+                    if (next) speakFinnish(next.fi)
+                  }
                 }}
               >
                 <span className="cat-label">{item.label}</span>
@@ -302,16 +357,33 @@ export default function App() {
             </span>
             <span>Скрыть выученные</span>
           </label>
+          <label className="toggle">
+            <input
+              type="checkbox"
+              id="auto-speak"
+              checked={autoSpeak}
+              onChange={(event) => setAutoSpeak(event.target.checked)}
+            />
+            <span className="track" aria-hidden="true">
+              <span className="thumb" />
+            </span>
+            <span>Автопроизношение</span>
+          </label>
         </div>
         <div className="menu-actions">
           <button
             type="button"
             id="shuffle"
             onClick={() => {
-              setDeck(shuffled(WORDS))
+              const nextDeck = shuffled(WORDS)
+              setDeck(nextDeck)
               setIdx(0)
               setFlipped(false)
               setMenuOpen(false)
+              if (autoSpeak) {
+                const next = filterVisible(nextDeck, cat, hideKnown, knownSet)[0]
+                if (next) speakFinnish(next.fi)
+              }
             }}
           >
             Перемешать
@@ -320,11 +392,16 @@ export default function App() {
             type="button"
             id="reset"
             onClick={() => {
+              const nextDeck = WORDS.slice()
               setKnown([])
-              setDeck(WORDS.slice())
+              setDeck(nextDeck)
               setIdx(0)
               setFlipped(false)
               setMenuOpen(false)
+              if (autoSpeak) {
+                const next = filterVisible(nextDeck, cat, hideKnown, new Set())[0]
+                if (next) speakFinnish(next.fi)
+              }
             }}
           >
             Сбросить
@@ -351,7 +428,12 @@ export default function App() {
             <tbody id="word-table">
               {catTotal.map((item) => (
                 <tr key={item.fi}>
-                  <td lang="fi">{item.fi}</td>
+                  <td lang="fi">
+                    <span className="fi-cell">
+                      {speechSupported() ? <SpeakButton fi={item.fi} inline /> : null}
+                      <span>{item.fi}</span>
+                    </span>
+                  </td>
                   <td>{item.ru}</td>
                   <td>{item.hint ?? ""}</td>
                 </tr>

@@ -56,6 +56,8 @@ The site is a standalone web app. After it has been opened once while online, th
 3. Tap **Add to Home Screen** (На экран «Домой»).
 4. Tap **Add**. The icon is labeled **Suomi**.
 
+The 🔊 button speaks the Finnish phrase. On iPhone, a clearer Finnish voice can be downloaded in Settings → Accessibility → Spoken Content → Voices.
+
 ## Saved progress
 
 «Знаю» marks, the «Сначала по-русски» and «Скрыть выученные» switches, and the selected topic are stored in this browser (`localStorage`, key `fi-flashcards-progress-v1`). They do not show up on another device or in another browser on their own.

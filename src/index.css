@@ -416,11 +416,48 @@ summary:focus-visible {
   margin-bottom: 6px;
 }
 
+.word-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
 .face-word {
-  font-size: clamp(1.45rem, 6.4vw, 1.875rem);
+  min-width: 0;
+  font-size: clamp(1.35rem, 6vw, 1.875rem);
   line-height: 1.25;
   font-weight: 700;
   letter-spacing: -0.02em;
+}
+
+.speak {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.fi-cell {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.speak-inline {
+  width: 32px;
+  height: 32px;
 }
 
 .face-hint {
