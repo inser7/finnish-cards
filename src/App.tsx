@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { CATS, CATEGORIES, WORDS, type Word } from "./loadWords.ts"
 import { mainFinnishPhrase, speakFinnish, speechSupported, unlockSpeech, watchVoices } from "./speech.ts"
-import { loadProgress, saveProgress } from "./storage.ts"
+import { loadProgress, requestPersistentStorage, saveProgress, type SavedProgress } from "./storage.ts"
 
 function filterVisible(list: readonly Word[], category: string, hide: boolean, knownSet: ReadonlySet<string>): Word[] {
   return list.filter((item) => (category === "all" || item.cat === category) && (!hide || !knownSet.has(item.fi)))
@@ -152,6 +152,7 @@ function FlashCard({
 
 export default function App() {
   const [boot] = useState(() => loadProgress(CATEGORIES.map((item) => item.value)))
+  const progressRef = useRef<SavedProgress>(boot)
   const [cat, setCat] = useState(boot.cat)
   const [ruFirst, setRuFirst] = useState(boot.ruFirst)
   const [deck, setDeck] = useState<Word[]>(() => WORDS.slice())
@@ -162,6 +163,31 @@ export default function App() {
   const [autoSpeak, setAutoSpeak] = useState(boot.autoSpeak)
   const [menuOpen, setMenuOpen] = useState(false)
   const [speechHint, setSpeechHint] = useState(false)
+
+  const remember = (partial: Partial<SavedProgress>) => {
+    const next = { ...progressRef.current, ...partial }
+    progressRef.current = next
+    saveProgress(next)
+    if ("known" in partial) setKnown(next.known)
+    if ("ruFirst" in partial) setRuFirst(next.ruFirst)
+    if ("hideKnown" in partial) setHideKnown(next.hideKnown)
+    if ("cat" in partial && partial.cat !== undefined) setCat(partial.cat)
+    if ("autoSpeak" in partial) setAutoSpeak(next.autoSpeak)
+  }
+
+  useEffect(() => {
+    requestPersistentStorage()
+    const flush = () => saveProgress(progressRef.current)
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flush()
+    }
+    window.addEventListener("pagehide", flush)
+    document.addEventListener("visibilitychange", onVisibility)
+    return () => {
+      window.removeEventListener("pagehide", flush)
+      document.removeEventListener("visibilitychange", onVisibility)
+    }
+  }, [])
 
   useEffect(() => watchVoices(), [])
 
@@ -200,10 +226,6 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey)
   }, [menuOpen])
 
-  useEffect(() => {
-    saveProgress({ known, ruFirst, hideKnown, cat, autoSpeak })
-  }, [known, ruFirst, hideKnown, cat, autoSpeak])
-
   const knownSet = useMemo(() => new Set(known), [known])
   const visible = useMemo(
     () => filterVisible(deck, cat, hideKnown, knownSet),
@@ -237,11 +259,11 @@ export default function App() {
     if (!word) return
     const currentFi = word.fi
     const length = visible.length
-    setKnown((prev) => {
-      if (learned && !prev.includes(currentFi)) return prev.concat(currentFi)
-      if (!learned) return prev.filter((item) => item !== currentFi)
-      return prev
-    })
+    const prev = progressRef.current.known
+    const nextKnown = learned
+      ? (prev.includes(currentFi) ? prev : prev.concat(currentFi))
+      : prev.filter((item) => item !== currentFi)
+    remember({ known: nextKnown })
     setFlipped(false)
     let nextFi = ""
     if (learned && hideKnown) {
@@ -293,7 +315,7 @@ export default function App() {
                 aria-label={`${item.label} ${learned}/${total}`}
                 aria-pressed={item.value === cat}
                 onClick={() => {
-                  setCat(item.value)
+                  remember({ cat: item.value })
                   setIdx(0)
                   setFlipped(false)
                   if (autoSpeak) {
@@ -373,7 +395,7 @@ export default function App() {
               id="ru-first"
               checked={ruFirst}
               onChange={(event) => {
-                setRuFirst(event.target.checked)
+                remember({ ruFirst: event.target.checked })
                 setFlipped(false)
               }}
             />
@@ -388,7 +410,7 @@ export default function App() {
               id="hide-known"
               checked={hideKnown}
               onChange={(event) => {
-                setHideKnown(event.target.checked)
+                remember({ hideKnown: event.target.checked })
                 setIdx(0)
                 setFlipped(false)
               }}
@@ -403,7 +425,7 @@ export default function App() {
               type="checkbox"
               id="auto-speak"
               checked={autoSpeak}
-              onChange={(event) => setAutoSpeak(event.target.checked)}
+              onChange={(event) => remember({ autoSpeak: event.target.checked })}
             />
             <span className="track" aria-hidden="true">
               <span className="thumb" />
@@ -434,7 +456,7 @@ export default function App() {
             id="reset"
             onClick={() => {
               const nextDeck = WORDS.slice()
-              setKnown([])
+              remember({ known: [] })
               setDeck(nextDeck)
               setIdx(0)
               setFlipped(false)
