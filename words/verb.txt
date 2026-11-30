@@ -1,0 +1,16 @@
+# title: Глаголы
+# Формат строки: финский | русский | транскрипция
+# Транскрипция необязательна. Строки с # и пустые строки пропускаются.
+
+olla | быть (minä olen)
+puhua | говорить (minä puhun)
+asua | жить (minä asun)
+ymmärtää | понимать (minä ymmärrän)
+tietää | знать (minä tiedän)
+haluta | хотеть (minä haluan)
+tehdä | делать (minä teen)
+mennä | идти, ехать (minä menen)
+tulla | приходить (minä tulen)
+syödä | есть, кушать (minä syön)
+juoda | пить (minä juon)
+ostaa | покупать (minä ostan)

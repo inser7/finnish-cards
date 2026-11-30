@@ -1,0 +1,29 @@
+# title: Время и погода
+# Формат строки: финский | русский | транскрипция
+# Транскрипция необязательна. Строки с # и пустые строки пропускаются.
+
+nyt | сейчас
+tänään | сегодня | тя́няян
+huomenna | завтра
+eilen | вчера | э́йлен
+myöhemmin | позже
+heti | сразу
+aina | всегда
+usein | часто
+joskus | иногда
+aamu | утро
+ilta | вечер
+viikko | неделя
+viikonloppu | выходные
+maanantai | понедельник
+tiistai | вторник
+keskiviikko | среда
+torstai | четверг
+perjantai | пятница
+lauantai | суббота
+sunnuntai | воскресенье
+sää | погода | сяя
+lumi | снег
+Sataa lunta | Идёт снег
+Sataa | Идёт дождь
+Onpa kylmä! | Ну и холодно!

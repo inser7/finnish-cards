@@ -1,0 +1,45 @@
+# title: Разговор
+# Формат строки: финский | русский | транскрипция
+# Транскрипция необязательна. Строки с # и пустые строки пропускаются.
+
+Mitä sulle kuuluu? | Как у тебя дела? (разг.)
+Ihan hyvää | Вполне хорошо, нормально
+Ei mitään erikoista | Ничего особенного
+Mikä sinun nimesi on? | Как тебя зовут?
+Mikä sun nimi on? | Как тебя зовут? (разг.)
+Minun nimeni on… | Меня зовут…
+Hauska tutustua | Приятно познакомиться | ха́уска ту́тустуа
+Mistä sinä olet kotoisin? | Откуда ты родом?
+Olen kotoisin Venäjältä | Я из России
+Asun täällä vaimoni kanssa | Я живу здесь с женой
+Mitä teet työksesi? | Кем ты работаешь?
+Opiskelen suomea | Я учу финский
+Voisitko puhua hitaammin? | Не мог бы ты говорить медленнее?
+Voitko toistaa? | Можешь повторить?
+Mitä tämä tarkoittaa? | Что это значит?
+Miten sanotaan suomeksi…? | Как сказать по-фински…?
+En tiedä | Я не знаю
+Ymmärrän | Я понимаю
+Selvä | Понятно, ясно
+Okei | Окей
+Totta kai | Конечно
+Ehkä | Может быть | э́хкя
+Ei se mitään | Ничего страшного
+Ei hätää | Не беда, без проблем
+Odota hetki | Подожди минутку
+Voitko auttaa? | Можешь помочь?
+Apua! | Помогите!
+Kiva! | Классно! Мило!
+Mahtavaa! | Здорово!
+Harmi | Жаль
+Sori | Сорри (разг.)
+Nähdään! | Увидимся! | ня́хдяян
+Nähdään huomenna | Увидимся завтра
+Hyvää viikonloppua! | Хороших выходных!
+Hyvää päivänjatkoa! | Хорошего дня! (при прощании)
+Kiitos, samoin | Спасибо, и тебе того же
+Tervetuloa | Добро пожаловать
+Onnea! | Поздравляю! / Удачи!
+Hyvää ruokahalua | Приятного аппетита
+Kippis! | Ваше здоровье! (тост)
+Terveydeksi | Будь здоров (когда чихнули)
