@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { CATS, CATEGORIES, WORDS, type Word } from "./loadWords.ts"
-import { mainFinnishPhrase, speakFinnish, speechSupported, watchVoices } from "./speech.ts"
+import { mainFinnishPhrase, speakFinnish, speechSupported, unlockSpeech, watchVoices } from "./speech.ts"
 import { loadProgress, saveProgress } from "./storage.ts"
 
 function filterVisible(list: readonly Word[], category: string, hide: boolean, knownSet: ReadonlySet<string>): Word[] {
@@ -57,6 +57,11 @@ function shuffled<T>(list: readonly T[]): T[] {
 }
 
 function SpeakButton({ fi, quiet, inline }: { fi: string; quiet?: boolean; inline?: boolean }) {
+  const spokeFromTouch = useRef(false)
+  const speak = (event: { stopPropagation: () => void }) => {
+    event.stopPropagation()
+    speakFinnish(fi)
+  }
   return (
     <button
       type="button"
@@ -65,10 +70,19 @@ function SpeakButton({ fi, quiet, inline }: { fi: string; quiet?: boolean; inlin
       aria-hidden={quiet ? true : undefined}
       aria-label="Произнести"
       data-phrase={mainFinnishPhrase(fi)}
-      onClick={(event) => {
-        event.preventDefault()
+      onPointerUp={(event) => {
         event.stopPropagation()
+        if (event.pointerType === "mouse") return
+        spokeFromTouch.current = true
         speakFinnish(fi)
+      }}
+      onClick={(event) => {
+        event.stopPropagation()
+        if (spokeFromTouch.current) {
+          spokeFromTouch.current = false
+          return
+        }
+        speak(event)
       }}
     >
       <span aria-hidden="true">🔊</span>
@@ -147,8 +161,35 @@ export default function App() {
   const [hideKnown, setHideKnown] = useState(boot.hideKnown)
   const [autoSpeak, setAutoSpeak] = useState(boot.autoSpeak)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [speechHint, setSpeechHint] = useState(false)
 
   useEffect(() => watchVoices(), [])
+
+  useEffect(() => {
+    if (!speechSupported()) return
+    const unlock = (event: Event) => {
+      const target = event.target
+      if (target instanceof Element && target.closest(".speak")) return
+      unlockSpeech()
+      window.removeEventListener("pointerup", unlock, true)
+    }
+    window.addEventListener("pointerup", unlock, true)
+    return () => window.removeEventListener("pointerup", unlock, true)
+  }, [])
+
+  useEffect(() => {
+    let timer = 0
+    const onSilent = () => {
+      setSpeechHint(true)
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setSpeechHint(false), 4500)
+    }
+    window.addEventListener("fi-speech-silent", onSilent)
+    return () => {
+      window.removeEventListener("fi-speech-silent", onSilent)
+      window.clearTimeout(timer)
+    }
+  }, [])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -413,6 +454,12 @@ export default function App() {
           ударная гласная отмечена, ударение в финском всегда на первом слоге.
         </p>
       </div>
+
+      {speechHint ? (
+        <p className="speech-hint" role="status">
+          Нет звука? Выключите беззвучный режим и проверьте громкость
+        </p>
+      ) : null}
 
       <details className="word-list" id="all-words">
         <summary>Все слова</summary>

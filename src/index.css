@@ -460,6 +460,23 @@ summary:focus-visible {
   height: 32px;
 }
 
+.speech-hint {
+  position: fixed;
+  z-index: 30;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+}
+
 .face-hint {
   color: var(--muted);
   margin-top: 10px;

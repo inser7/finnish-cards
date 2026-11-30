@@ -1,4 +1,7 @@
 const FINNISH = "fi-FI"
+const RATE = 0.9
+
+const heldUtterances: SpeechSynthesisUtterance[] = []
 
 export function speechSupported(): boolean {
   return typeof window !== "undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined"
@@ -22,6 +25,24 @@ export function pickFinnishVoice(voices: readonly SpeechSynthesisVoice[]): Speec
   return finnish.find((voice) => voice.name.toLowerCase().includes("satu")) ?? finnish[0] ?? null
 }
 
+function hold(utterance: SpeechSynthesisUtterance): void {
+  heldUtterances.push(utterance)
+  const release = () => {
+    const index = heldUtterances.indexOf(utterance)
+    if (index >= 0) heldUtterances.splice(index, 1)
+  }
+  const previousEnd = utterance.onend
+  utterance.onend = (event) => {
+    release()
+    if (typeof previousEnd === "function") previousEnd.call(utterance, event)
+  }
+}
+
+function notifySilent(): void {
+  window.dispatchEvent(new CustomEvent("fi-speech-silent"))
+}
+
+/** Prime the voice list. Never block speaking on this. */
 export function watchVoices(): () => void {
   if (!speechSupported()) return () => {}
   const synth = window.speechSynthesis
@@ -33,23 +54,65 @@ export function watchVoices(): () => void {
   return () => synth.removeEventListener("voiceschanged", prime)
 }
 
-/** Must run inside the tap handler so iOS Safari is allowed to speak. */
+/**
+ * Silent utterance inside the first user gesture so iOS unlocks speech.
+ * Do not call this from the speak button itself.
+ */
+export function unlockSpeech(): void {
+  if (!speechSupported()) return
+  const synth = window.speechSynthesis
+  const utterance = new SpeechSynthesisUtterance(" ")
+  utterance.lang = FINNISH
+  utterance.volume = 0
+  utterance.rate = 1
+  hold(utterance)
+  try {
+    if (synth.paused) synth.resume()
+  } catch {
+    // resume() throws if the engine was never started.
+  }
+  synth.resume()
+  synth.speak(utterance)
+}
+
+/** Must run synchronously inside the tap handler. No await before speak(). */
 export function speakFinnish(text: string): void {
   if (!speechSupported()) return
   const phrase = mainFinnishPhrase(text)
   if (!phrase) return
   const synth = window.speechSynthesis
-  const voice = pickFinnishVoice(synth.getVoices())
+  const voices = synth.getVoices()
   const utterance = new SpeechSynthesisUtterance(phrase)
   utterance.lang = FINNISH
-  utterance.rate = 0.9
-  if (voice) {
-    try {
-      utterance.voice = voice
-    } catch {
-      // Some engines reject a voice object that did not come from getVoices().
+  utterance.rate = RATE
+  if (voices.length > 0) {
+    const voice = pickFinnishVoice(voices)
+    if (voice) {
+      try {
+        utterance.voice = voice
+      } catch (error) {
+        console.error("speechSynthesis voice", error)
+      }
     }
   }
-  synth.cancel()
+  let started = false
+  utterance.onstart = () => {
+    started = true
+  }
+  utterance.onerror = (event) => {
+    console.error("speechSynthesis error", event.error)
+    notifySilent()
+  }
+  hold(utterance)
+  try {
+    if (synth.paused) synth.resume()
+  } catch {
+    // ignore
+  }
+  if (synth.speaking || synth.pending) synth.cancel()
+  synth.resume()
   synth.speak(utterance)
+  window.setTimeout(() => {
+    if (!started) notifySilent()
+  }, 1500)
 }
