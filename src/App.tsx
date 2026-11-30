@@ -20,43 +20,19 @@ function countsFor(words: readonly Word[], knownSet: ReadonlySet<string>): Count
   return { total, learned, left, percent }
 }
 
-function StatBlock({
-  id,
-  title,
-  counts,
-}: {
-  id: string
-  title: string
-  counts: Counts
-}) {
+function SlimStat({ id, title, counts }: { id: string; title: string; counts: Counts }) {
   const width = counts.total ? (counts.learned / counts.total) * 100 : 0
+  const label = `${title} ${counts.learned}/${counts.total} · ост. ${counts.left} · ${counts.percent}%`
   return (
-    <div className="stat" id={id} data-total={counts.total} data-learned={counts.learned} data-left={counts.left} data-percent={counts.percent}>
-      <div className="stat-head">
-        <span className="stat-title">{title}</span>
-        <span className="stat-percent">{counts.percent}%</span>
-      </div>
-      <dl className="stat-nums">
-        <div>
-          <dd>{counts.total}</dd>
-          <dt>всего</dt>
-        </div>
-        <div>
-          <dd>{counts.learned}</dd>
-          <dt>выучено</dt>
-        </div>
-        <div>
-          <dd>{counts.left}</dd>
-          <dt>осталось</dt>
-        </div>
-      </dl>
+    <div className="slim" id={id} data-total={counts.total} data-learned={counts.learned} data-left={counts.left} data-percent={counts.percent}>
+      <div className="slim-label">{label}</div>
       <div
         className="meter"
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={counts.percent}
-        aria-label={`${title}: ${counts.percent}%`}
+        aria-label={label}
       >
         <span style={{ width: `${width}%` }} />
       </div>
@@ -132,6 +108,16 @@ export default function App() {
   const [flipped, setFlipped] = useState(false)
   const [known, setKnown] = useState<string[]>(boot.known)
   const [hideKnown, setHideKnown] = useState(boot.hideKnown)
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false)
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [menuOpen])
 
   useEffect(() => {
     saveProgress({ known, ruFirst, hideKnown, cat })
@@ -181,17 +167,25 @@ export default function App() {
 
   return (
     <main className="page">
+      <div className="study">
       <header className="hero">
-        <p className="eyebrow">Suomi · Русский</p>
-        <h1>Финский: карточки слов</h1>
-        <p className="lead">
-          Слова и фразы из уроков 1 и 2 плюс базовая лексика на каждый день. Переворачивай карточку, отмечай, что уже
-          знаешь, и повторяй остальное.
-        </p>
+        <div className="hero-row">
+          <h1>Финский</h1>
+          <button
+            type="button"
+            id="menu-btn"
+            className="menu-btn"
+            aria-expanded={menuOpen}
+            aria-controls="menu-panel"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            Ещё
+          </button>
+        </div>
       </header>
 
       <section className="train" aria-labelledby="train-heading">
-        <h2 id="train-heading">Тренировка</h2>
+        <h2 id="train-heading" className="visually-hidden">Тренировка</h2>
 
         <div className="cats" role="group" aria-label="Тема">
           {CATS.map((item) => {
@@ -221,6 +215,61 @@ export default function App() {
           })}
         </div>
 
+        <div id="stage">
+          {word ? (
+            <FlashCard
+              key={`${word.fi}|${ruFirst}`}
+              word={word}
+              flipped={flipped}
+              ruFirst={ruFirst}
+              onFlip={() => setFlipped((value) => !value)}
+            />
+          ) : (
+            <div className="empty" id="empty">
+              Hienoa! Все слова в этой теме отмечены как выученные.
+            </div>
+          )}
+        </div>
+
+        <p className="progress" id="progress">
+          {progress}
+        </p>
+        <section className="stats" id="stats" aria-label="Статистика" aria-live="polite">
+          <SlimStat id="stats-all" title="Всего" counts={overall} />
+          {cat === "all" ? null : <SlimStat id="stats-cat" title={topicLabel} counts={topic} />}
+        </section>
+
+        <div className="actions">
+          <button type="button" id="prev" onClick={() => go(-1)} disabled={!word}>
+            ← Назад
+          </button>
+          <button
+            type="button"
+            id="know"
+            className={word && known.includes(word.fi) ? "primary is-on" : "primary"}
+            onClick={() => mark(true)}
+            disabled={!word}
+          >
+            ✓ Знаю
+          </button>
+          <button type="button" id="learn" onClick={() => mark(false)} disabled={!word}>
+            Ещё учу
+          </button>
+          <button type="button" id="next" onClick={() => go(1)} disabled={!word}>
+            Вперёд →
+          </button>
+        </div>
+      </section>
+      </div>
+
+      {menuOpen ? (
+        <button type="button" className="backdrop" aria-label="Закрыть меню" onClick={() => setMenuOpen(false)} />
+      ) : null}
+      <div id="menu-panel" className="menu-panel" role="dialog" aria-label="Настройки" hidden={!menuOpen}>
+        <p className="lead">
+          Слова и фразы из уроков 1 и 2 плюс базовая лексика на каждый день. Переворачивай карточку, отмечай, что уже
+          знаешь, и повторяй остальное.
+        </p>
         <div className="toggles">
           <label className="toggle">
             <input
@@ -254,50 +303,7 @@ export default function App() {
             <span>Скрыть выученные</span>
           </label>
         </div>
-
-        <div id="stage">
-          {word ? (
-            <FlashCard
-              key={`${word.fi}|${ruFirst}`}
-              word={word}
-              flipped={flipped}
-              ruFirst={ruFirst}
-              onFlip={() => setFlipped((value) => !value)}
-            />
-          ) : (
-            <div className="empty" id="empty">
-              Hienoa! Все слова в этой теме отмечены как выученные.
-            </div>
-          )}
-        </div>
-
-        <p className="progress" id="progress">
-          {progress}
-        </p>
-        <section className="stats" id="stats" aria-label="Статистика" aria-live="polite">
-          <StatBlock id="stats-all" title="Всего" counts={overall} />
-          <StatBlock id="stats-cat" title={topicLabel} counts={topic} />
-        </section>
-
-        <div className="actions">
-          <button type="button" id="prev" onClick={() => go(-1)} disabled={!word}>
-            ← Назад
-          </button>
-          <button type="button" id="next" onClick={() => go(1)} disabled={!word}>
-            Вперёд →
-          </button>
-          <button
-            type="button"
-            id="know"
-            className={word && known.includes(word.fi) ? "primary is-on" : "primary"}
-            onClick={() => mark(true)}
-            disabled={!word}
-          >
-            Знаю ✓
-          </button>
-          <button type="button" id="learn" onClick={() => mark(false)} disabled={!word}>
-            Ещё учу
-          </button>
+        <div className="menu-actions">
           <button
             type="button"
             id="shuffle"
@@ -305,6 +311,7 @@ export default function App() {
               setDeck(shuffled(WORDS))
               setIdx(0)
               setFlipped(false)
+              setMenuOpen(false)
             }}
           >
             Перемешать
@@ -317,18 +324,18 @@ export default function App() {
               setDeck(WORDS.slice())
               setIdx(0)
               setFlipped(false)
+              setMenuOpen(false)
             }}
           >
             Сбросить
           </button>
         </div>
-
         <p className="note">
           Отметки «Знаю», выбранная тема и положения переключателей сохраняются в этом браузере и остаются после
           обновления страницы. На другом устройстве или в другом браузере прогресс сам не появится. В транскрипции
           ударная гласная отмечена, ударение в финском всегда на первом слоге.
         </p>
-      </section>
+      </div>
 
       <details className="word-list" id="all-words">
         <summary>Все слова</summary>
