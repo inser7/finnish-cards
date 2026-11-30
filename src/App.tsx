@@ -1,7 +1,26 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { CATS, CATEGORIES, WORDS, type Word } from "./loadWords.ts"
 import { mainFinnishPhrase, speakFinnish, speechSupported, unlockSpeech, watchVoices } from "./speech.ts"
 import { loadProgress, requestPersistentStorage, saveProgress, type SavedProgress } from "./storage.ts"
+
+let touchMarked = false
+
+function tapHandlers(action: () => void) {
+  return {
+    onPointerUp: (event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (event.pointerType === "mouse") return
+      touchMarked = true
+      action()
+    },
+    onClick: () => {
+      if (touchMarked) {
+        touchMarked = false
+        return
+      }
+      action()
+    },
+  }
+}
 
 function filterVisible(list: readonly Word[], category: string, hide: boolean, knownSet: ReadonlySet<string>): Word[] {
   return list.filter((item) => (category === "all" || item.cat === category) && (!hide || !knownSet.has(item.fi)))
@@ -165,14 +184,19 @@ export default function App() {
   const [speechHint, setSpeechHint] = useState(false)
 
   const remember = (partial: Partial<SavedProgress>) => {
-    const next = { ...progressRef.current, ...partial }
+    const knownList = partial.known !== undefined ? partial.known.slice() : progressRef.current.known
+    const next: SavedProgress = { ...progressRef.current, ...partial, known: knownList }
     progressRef.current = next
-    saveProgress(next)
-    if ("known" in partial) setKnown(next.known)
+    if (partial.known !== undefined) setKnown(knownList)
     if ("ruFirst" in partial) setRuFirst(next.ruFirst)
     if ("hideKnown" in partial) setHideKnown(next.hideKnown)
     if ("cat" in partial && partial.cat !== undefined) setCat(partial.cat)
     if ("autoSpeak" in partial) setAutoSpeak(next.autoSpeak)
+    try {
+      saveProgress(next)
+    } catch (error) {
+      console.error("progress save failed", error)
+    }
   }
 
   useEffect(() => {
@@ -193,14 +217,17 @@ export default function App() {
 
   useEffect(() => {
     if (!speechSupported()) return
-    const unlock = (event: Event) => {
-      const target = event.target
-      if (target instanceof Element && target.closest(".speak")) return
-      unlockSpeech()
-      window.removeEventListener("pointerup", unlock, true)
+    const unlock = () => {
+      window.removeEventListener("pointerup", unlock)
+      try {
+        unlockSpeech()
+      } catch (error) {
+        console.error("speechSynthesis unlock", error)
+      }
     }
-    window.addEventListener("pointerup", unlock, true)
-    return () => window.removeEventListener("pointerup", unlock, true)
+    // Bubble phase, after the button handler. Capture-phase speech was cancelling the click on iOS.
+    window.addEventListener("pointerup", unlock)
+    return () => window.removeEventListener("pointerup", unlock)
   }, [])
 
   useEffect(() => {
@@ -261,7 +288,7 @@ export default function App() {
     const length = visible.length
     const prev = progressRef.current.known
     const nextKnown = learned
-      ? (prev.includes(currentFi) ? prev : prev.concat(currentFi))
+      ? prev.includes(currentFi) ? prev.concat() : prev.concat(currentFi)
       : prev.filter((item) => item !== currentFi)
     remember({ known: nextKnown })
     setFlipped(false)
@@ -274,8 +301,16 @@ export default function App() {
       setIdx(next)
       nextFi = visible[next]?.fi ?? ""
     }
-    if (autoSpeak && nextFi) speakFinnish(nextFi)
+    if (autoSpeak && nextFi) {
+      try {
+        speakFinnish(nextFi)
+      } catch (error) {
+        console.error("speechSynthesis speak", error)
+      }
+    }
   }
+
+  const tap = (action: () => void) => tapHandlers(action)
 
   const progress = word ? `Карточка ${safeIdx + 1} из ${visible.length}.` : ""
 
@@ -358,22 +393,22 @@ export default function App() {
         </section>
 
         <div className="actions">
-          <button type="button" id="prev" onClick={() => go(-1)} disabled={!word}>
+          <button type="button" id="prev" {...tap(() => go(-1))} disabled={!word}>
             ← Назад
           </button>
           <button
             type="button"
             id="know"
             className={word && known.includes(word.fi) ? "primary is-on" : "primary"}
-            onClick={() => mark(true)}
+            {...tap(() => mark(true))}
             disabled={!word}
           >
             ✓ Знаю
           </button>
-          <button type="button" id="learn" onClick={() => mark(false)} disabled={!word}>
+          <button type="button" id="learn" {...tap(() => mark(false))} disabled={!word}>
             Ещё учу
           </button>
-          <button type="button" id="next" onClick={() => go(1)} disabled={!word}>
+          <button type="button" id="next" {...tap(() => go(1))} disabled={!word}>
             Вперёд →
           </button>
         </div>

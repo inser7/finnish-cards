@@ -4,7 +4,13 @@ import { registerSW } from "virtual:pwa-register"
 import App from "./App.tsx"
 import "./index.css"
 
-if (import.meta.env.PROD) {
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  let reloading = false
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (reloading) return
+    reloading = true
+    window.location.reload()
+  })
   registerSW({
     immediate: true,
     onRegisteredSW(_url, registration) {

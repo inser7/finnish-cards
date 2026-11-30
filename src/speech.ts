@@ -60,19 +60,22 @@ export function watchVoices(): () => void {
  */
 export function unlockSpeech(): void {
   if (!speechSupported()) return
-  const synth = window.speechSynthesis
-  const utterance = new SpeechSynthesisUtterance(" ")
-  utterance.lang = FINNISH
-  utterance.volume = 0
-  utterance.rate = 1
-  hold(utterance)
   try {
-    if (synth.paused) synth.resume()
-  } catch {
-    // resume() throws if the engine was never started.
+    const synth = window.speechSynthesis
+    const utterance = new SpeechSynthesisUtterance(" ")
+    utterance.lang = FINNISH
+    utterance.volume = 0
+    utterance.rate = 1
+    hold(utterance)
+    try {
+      if (synth.paused) synth.resume()
+    } catch {
+      // resume() throws if the engine was never started.
+    }
+    synth.speak(utterance)
+  } catch (error) {
+    console.error("speechSynthesis unlock", error)
   }
-  synth.resume()
-  synth.speak(utterance)
 }
 
 /** Must run synchronously inside the tap handler. No await before speak(). */
@@ -80,39 +83,43 @@ export function speakFinnish(text: string): void {
   if (!speechSupported()) return
   const phrase = mainFinnishPhrase(text)
   if (!phrase) return
-  const synth = window.speechSynthesis
-  const voices = synth.getVoices()
-  const utterance = new SpeechSynthesisUtterance(phrase)
-  utterance.lang = FINNISH
-  utterance.rate = RATE
-  if (voices.length > 0) {
-    const voice = pickFinnishVoice(voices)
-    if (voice) {
-      try {
-        utterance.voice = voice
-      } catch (error) {
-        console.error("speechSynthesis voice", error)
+  try {
+    const synth = window.speechSynthesis
+    const voices = synth.getVoices()
+    const utterance = new SpeechSynthesisUtterance(phrase)
+    utterance.lang = FINNISH
+    utterance.rate = RATE
+    if (voices.length > 0) {
+      const voice = pickFinnishVoice(voices)
+      if (voice) {
+        try {
+          utterance.voice = voice
+        } catch (error) {
+          console.error("speechSynthesis voice", error)
+        }
       }
     }
-  }
-  let started = false
-  utterance.onstart = () => {
-    started = true
-  }
-  utterance.onerror = (event) => {
-    console.error("speechSynthesis error", event.error)
+    let started = false
+    utterance.onstart = () => {
+      started = true
+    }
+    utterance.onerror = (event) => {
+      console.error("speechSynthesis error", event.error)
+      notifySilent()
+    }
+    hold(utterance)
+    try {
+      if (synth.paused) synth.resume()
+    } catch {
+      // ignore
+    }
+    if (synth.speaking || synth.pending) synth.cancel()
+    synth.speak(utterance)
+    window.setTimeout(() => {
+      if (!started) notifySilent()
+    }, 1500)
+  } catch (error) {
+    console.error("speechSynthesis speak", error)
     notifySilent()
   }
-  hold(utterance)
-  try {
-    if (synth.paused) synth.resume()
-  } catch {
-    // ignore
-  }
-  if (synth.speaking || synth.pending) synth.cancel()
-  synth.resume()
-  synth.speak(utterance)
-  window.setTimeout(() => {
-    if (!started) notifySilent()
-  }, 1500)
 }
