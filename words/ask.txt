@@ -16,3 +16,7 @@ Missä on vessa? | Где туалет?
 Paljonko kello on? | Который час?
 Kuinka vanha olet? | Сколько тебе лет?
 Saanko…? | Можно (мне)…?
+Millainen? | Какой? | ми́ллайнен
+Kenen? | Чей? | ке́нен
+Kumpi? | Который из двух? | ку́мпи
+Montako? | Сколько штук? | мо́нтако

@@ -14,3 +14,51 @@ tulla | приходить (minä tulen)
 syödä | есть, кушать (minä syön)
 juoda | пить (minä juon)
 ostaa | покупать (minä ostan)
+katsoa | смотреть (minä katson) | ка́тсоа
+istua | сидеть (minä istun) | и́стуа
+seistä | стоять (minä seison) | се́йстя
+kävellä | ходить пешком (minä kävelen) | кя́велля
+nukkua | спать (minä nukun) | ну́ккуа
+herätä | просыпаться (minä herään) | хе́рятя
+maksaa | платить, стоить (minä maksan) | ма́ксаа
+avata | открывать (minä avaan) | а́вата
+sulkea | закрывать (minä suljen) | су́лкеа
+ottaa | брать (minä otan) | о́ттаа, долгое tt
+antaa | давать (minä annan) | а́нтаа
+nähdä | видеть (minä näen) | ня́хдя
+kuulla | слышать (minä kuulen) | ку́улла
+kuunnella | слушать (minä kuuntelen) | ку́унтелла
+lukea | читать (minä luen) | лу́кеа
+kirjoittaa | писать (minä kirjoitan) | ки́рйоиттаа
+osata | уметь (minä osaan) | о́сата
+voida | мочь (minä voin) | во́йда
+täytyä | быть должным (minun täytyy) | тя́ютюя
+tarvita | нуждаться (minä tarvitsen) | та́рвита
+odottaa | ждать (minä odotan) | о́доттаа, долгое tt
+auttaa | помогать (minä autan) | а́уттаа, долгое tt
+kysyä | спрашивать (minä kysyn) | кю́сюя
+vastata | отвечать (minä vastaan) | ва́стата
+soittaa | звонить (minä soitan) | со́иттаа, долгое tt
+tavata | встречать (minä tapaan) | та́вата
+pitää | нравиться (minä pidän) | пи́тяя
+rakastaa | любить (minä rakastan) | ра́кастаа
+ajaa | ехать, вести машину (minä ajan) | а́йаа
+pestä | мыть (minä pesen) | пе́стя
+siivota | убирать (minä siivoan) | си́йвота
+työskennellä | работать (minä työskentelen) | тю́ёскеннелля · разг.: tehdä töitä
+levätä | отдыхать (minä lepään) | ле́вятя
+opiskella | учиться (minä opiskelen) | о́пискелла
+oppia | научиться (minä opin) | о́ппиа, долгое pp
+sanoa | сказать (minä sanon) | са́ноа
+kertoa | рассказывать (minä kerron) | ке́ртоа
+muistaa | помнить (minä muistan) | му́йстаа
+unohtaa | забывать (minä unohdan) | у́нохтаа
+ajatella | думать (minä ajattelen) | а́ятелла, долгое tt
+lähteä | уходить, отправляться (minä lähden) | ля́хтея
+nousta | вставать (minä nousen) | но́уста
+käydä | ходить, бывать (minä käyn) | кя́юдя
+etsiä | искать (minä etsin) | э́тсия
+löytää | находить (minä löydän) | лё́йтяя
+saada | получать (minä saan) | са́ада
+näyttää | показывать (minä näytän) | ня́юттяя, долгое tt
+laittaa | класть; готовить (minä laitan) | ла́йттаа, долгое tt · разг.: laittaa ruokaa

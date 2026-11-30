@@ -5,9 +5,12 @@
 greet | Фразы
 talk | Разговор
 ask | Вопросы
+small | Полезные слова
 num | Числа
 verb | Глаголы
 people | Люди
+body | Тело и здоровье
+home | Дом
 city | Город
 food | Еда
 shop | Магазин и кафе
