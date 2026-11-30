@@ -2,6 +2,68 @@ import { useEffect, useMemo, useState } from "react"
 import { CATS, CATEGORIES, WORDS, type Word } from "./loadWords.ts"
 import { loadProgress, saveProgress } from "./storage.ts"
 
+type Counts = {
+  total: number
+  learned: number
+  left: number
+  percent: number
+}
+
+function countsFor(words: readonly Word[], knownSet: ReadonlySet<string>): Counts {
+  let learned = 0
+  for (const word of words) {
+    if (knownSet.has(word.fi)) learned += 1
+  }
+  const total = words.length
+  const left = total - learned
+  const percent = total ? Math.round((learned / total) * 100) : 0
+  return { total, learned, left, percent }
+}
+
+function StatBlock({
+  id,
+  title,
+  counts,
+}: {
+  id: string
+  title: string
+  counts: Counts
+}) {
+  const width = counts.total ? (counts.learned / counts.total) * 100 : 0
+  return (
+    <div className="stat" id={id} data-total={counts.total} data-learned={counts.learned} data-left={counts.left} data-percent={counts.percent}>
+      <div className="stat-head">
+        <span className="stat-title">{title}</span>
+        <span className="stat-percent">{counts.percent}%</span>
+      </div>
+      <dl className="stat-nums">
+        <div>
+          <dd>{counts.total}</dd>
+          <dt>всего</dt>
+        </div>
+        <div>
+          <dd>{counts.learned}</dd>
+          <dt>выучено</dt>
+        </div>
+        <div>
+          <dd>{counts.left}</dd>
+          <dt>осталось</dt>
+        </div>
+      </dl>
+      <div
+        className="meter"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={counts.percent}
+        aria-label={`${title}: ${counts.percent}%`}
+      >
+        <span style={{ width: `${width}%` }} />
+      </div>
+    </div>
+  )
+}
+
 function shuffled<T>(list: readonly T[]): T[] {
   const copy = list.slice()
   for (let i = copy.length - 1; i > 0; i--) {
@@ -75,14 +137,26 @@ export default function App() {
     saveProgress({ known, ruFirst, hideKnown, cat })
   }, [known, ruFirst, hideKnown, cat])
 
+  const knownSet = useMemo(() => new Set(known), [known])
   const visible = useMemo(
-    () => deck.filter((word) => (cat === "all" || word.cat === cat) && (!hideKnown || !known.includes(word.fi))),
-    [deck, cat, hideKnown, known],
+    () => deck.filter((word) => (cat === "all" || word.cat === cat) && (!hideKnown || !knownSet.has(word.fi))),
+    [deck, cat, hideKnown, knownSet],
   )
   const safeIdx = visible.length ? idx % visible.length : 0
   const word = visible[safeIdx]
-  const catTotal = WORDS.filter((item) => cat === "all" || item.cat === cat)
-  const catKnown = catTotal.filter((item) => known.includes(item.fi)).length
+  const catTotal = useMemo(() => WORDS.filter((item) => cat === "all" || item.cat === cat), [cat])
+  const overall = useMemo(() => countsFor(WORDS, knownSet), [knownSet])
+  const topic = useMemo(() => countsFor(catTotal, knownSet), [catTotal, knownSet])
+  const chipCounts = useMemo(() => {
+    const totals = new Map<string, number>()
+    const learned = new Map<string, number>()
+    for (const item of WORDS) {
+      totals.set(item.cat, (totals.get(item.cat) ?? 0) + 1)
+      if (knownSet.has(item.fi)) learned.set(item.cat, (learned.get(item.cat) ?? 0) + 1)
+    }
+    return { totals, learned }
+  }, [knownSet])
+  const topicLabel = CATS.find((item) => item.value === cat)?.label ?? "Тема"
 
   const go = (delta: number) => {
     if (!visible.length) return
@@ -103,8 +177,7 @@ export default function App() {
     if (!(learned && hideKnown)) setIdx((safeIdx + 1) % Math.max(length, 1))
   }
 
-  const progress = `${word ? `Карточка ${safeIdx + 1} из ${visible.length}. ` : ""}Выучено в этой теме: ${catKnown} из ${catTotal.length}.`
-  const ratio = catTotal.length ? (catKnown / catTotal.length) * 100 : 0
+  const progress = word ? `Карточка ${safeIdx + 1} из ${visible.length}.` : ""
 
   return (
     <main className="page">
@@ -121,22 +194,31 @@ export default function App() {
         <h2 id="train-heading">Тренировка</h2>
 
         <div className="cats" role="group" aria-label="Тема">
-          {CATS.map((item) => (
-            <button
-              type="button"
-              key={item.value}
-              className="cat"
-              data-cat={item.value}
-              aria-pressed={item.value === cat}
-              onClick={() => {
-                setCat(item.value)
-                setIdx(0)
-                setFlipped(false)
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
+          {CATS.map((item) => {
+            const total = item.value === "all" ? overall.total : (chipCounts.totals.get(item.value) ?? 0)
+            const learned = item.value === "all" ? overall.learned : (chipCounts.learned.get(item.value) ?? 0)
+            return (
+              <button
+                type="button"
+                key={item.value}
+                className="cat"
+                data-cat={item.value}
+                data-count={`${learned}/${total}`}
+                aria-label={`${item.label} ${learned}/${total}`}
+                aria-pressed={item.value === cat}
+                onClick={() => {
+                  setCat(item.value)
+                  setIdx(0)
+                  setFlipped(false)
+                }}
+              >
+                <span className="cat-label">{item.label}</span>
+                <span className="cat-count">
+                  {learned}/{total}
+                </span>
+              </button>
+            )
+          })}
         </div>
 
         <div className="toggles">
@@ -189,12 +271,13 @@ export default function App() {
           )}
         </div>
 
-        <p className="progress" id="progress" aria-live="polite">
+        <p className="progress" id="progress">
           {progress}
         </p>
-        <div className="meter" aria-hidden="true">
-          <span id="meter-bar" style={{ width: `${ratio}%` }} />
-        </div>
+        <section className="stats" id="stats" aria-label="Статистика" aria-live="polite">
+          <StatBlock id="stats-all" title="Всего" counts={overall} />
+          <StatBlock id="stats-cat" title={topicLabel} counts={topic} />
+        </section>
 
         <div className="actions">
           <button type="button" id="prev" onClick={() => go(-1)} disabled={!word}>

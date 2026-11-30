@@ -133,8 +133,11 @@ h2 {
 }
 
 .cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 44px;
-  padding: 8px 14px;
+  padding: 8px 12px 8px 14px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--surface);
@@ -142,6 +145,22 @@ h2 {
   font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
+}
+
+.cat-count {
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  color: var(--accent);
+}
+
+.cat[aria-pressed="true"] .cat-count {
+  background: color-mix(in srgb, var(--accent-ink) 18%, transparent);
+  color: var(--accent-ink);
 }
 
 .cat[aria-pressed="true"] {
@@ -316,8 +335,63 @@ summary:focus-visible {
   font-size: 0.98rem;
 }
 
+.stats {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.stat {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px 12px;
+}
+
+.stat-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stat-title {
+  font-weight: 700;
+}
+
+.stat-percent {
+  color: var(--know);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-nums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.stat-nums div {
+  min-width: 0;
+}
+
+.stat-nums dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-nums dt {
+  margin: 0;
+  color: var(--faint);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
 .meter {
-  margin-top: 8px;
   height: 6px;
   border-radius: 999px;
   background: var(--line);
@@ -330,6 +404,7 @@ summary:focus-visible {
   width: 0;
   border-radius: inherit;
   background: var(--know);
+  transition: width 0.25s ease;
 }
 
 .actions {
@@ -473,6 +548,11 @@ tr:last-child td {
   .actions {
     grid-template-columns: repeat(3, 1fr);
   }
+
+  .stats {
+    grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+  }
 }
 
 @media (hover: hover) {
@@ -491,7 +571,8 @@ tr:last-child td {
 
 @media (prefers-reduced-motion: reduce) {
   .card-inner,
-  .thumb {
+  .thumb,
+  .meter span {
     transition: none;
   }
 }
