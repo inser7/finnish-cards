@@ -20,6 +20,25 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      window.onerror = function (message, source, line, col) {
+        var text = String(message) + " @" + (line || "?") + ":" + (col || "?")
+        var el = document.getElementById("js-error")
+        if (!el) {
+          el = document.createElement("div")
+          el.id = "js-error"
+          el.setAttribute("role", "alert")
+          el.style.cssText = "position:fixed;z-index:100;left:8px;right:8px;top:8px;background:#9f1239;color:#fff;padding:8px 10px;border-radius:10px;font:14px/1.35 -apple-system,BlinkMacSystemFont,sans-serif"
+          document.documentElement.appendChild(el)
+        }
+        el.textContent = text
+      }
+      window.onunhandledrejection = function (event) {
+        var reason = event && event.reason
+        var message = reason && (reason.message || reason) || "unhandledrejection"
+        window.onerror(String(message), "", 0, 0)
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

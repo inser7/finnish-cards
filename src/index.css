@@ -119,6 +119,17 @@ body::before {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  overflow: hidden;
+}
+
+.dock {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--bg);
 }
 
 .hero-row {
@@ -358,14 +369,19 @@ summary:focus-visible {
   background: transparent;
   color: inherit;
   cursor: pointer;
-  perspective: 1200px;
   text-align: center;
+  overflow: hidden;
+  isolation: isolate;
 }
 
 #stage {
+  position: relative;
+  z-index: 0;
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
+  overflow: hidden;
+  isolation: isolate;
 }
 
 .card-inner {
@@ -373,12 +389,6 @@ summary:focus-visible {
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
-  transform-style: preserve-3d;
-  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-.card.flipped .card-inner {
-  transform: rotateY(180deg);
 }
 
 .card-face {
@@ -399,12 +409,18 @@ summary:focus-visible {
   user-select: none;
 }
 
-.card-front {
-  transform: translateZ(1px);
+.card-face[aria-hidden="true"] {
+  visibility: hidden;
+  pointer-events: none;
 }
 
-.card-back {
-  transform: rotateY(180deg) translateZ(1px);
+.actions,
+.stats,
+.progress,
+.hero,
+.cats {
+  position: relative;
+  z-index: 2;
 }
 
 .face-kicker {
@@ -458,6 +474,23 @@ summary:focus-visible {
 .speak-inline {
   width: 32px;
   height: 32px;
+}
+
+.diag {
+  margin: 12px 0 0;
+  color: var(--faint);
+  font-size: 0.72rem;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  word-break: break-all;
+}
+
+.storage-warn {
+  margin: 0;
+  color: #9f1239;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-align: center;
 }
 
 .speech-hint {
@@ -552,6 +585,9 @@ summary:focus-visible {
 }
 
 .actions button {
+  position: relative;
+  z-index: 6;
+  touch-action: manipulation;
   min-height: 44px;
   padding: 6px 4px;
   border-radius: 12px;

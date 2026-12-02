@@ -49,9 +49,19 @@ export function watchVoices(): () => void {
   const prime = () => {
     synth.getVoices()
   }
-  prime()
-  synth.addEventListener("voiceschanged", prime)
-  return () => synth.removeEventListener("voiceschanged", prime)
+  try {
+    prime()
+    synth.addEventListener("voiceschanged", prime)
+  } catch (error) {
+    console.error("speechSynthesis voices", error)
+  }
+  return () => {
+    try {
+      synth.removeEventListener("voiceschanged", prime)
+    } catch {
+      // ignore
+    }
+  }
 }
 
 /**

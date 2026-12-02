@@ -5,10 +5,15 @@ import App from "./App.tsx"
 import "./index.css"
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  let reloading = false
+  const hadController = navigator.serviceWorker.controller !== null
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (reloading) return
-    reloading = true
+    if (!hadController) return
+    try {
+      if (sessionStorage.getItem("fi-sw-reload") === "1") return
+      sessionStorage.setItem("fi-sw-reload", "1")
+    } catch {
+      // sessionStorage can throw in private mode; still reload once per document.
+    }
     window.location.reload()
   })
   registerSW({

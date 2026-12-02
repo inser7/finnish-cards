@@ -1,26 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { CATS, CATEGORIES, WORDS, type Word } from "./loadWords.ts"
 import { mainFinnishPhrase, speakFinnish, speechSupported, unlockSpeech, watchVoices } from "./speech.ts"
-import { loadProgress, requestPersistentStorage, saveProgress, type SavedProgress } from "./storage.ts"
-
-let touchMarked = false
-
-function tapHandlers(action: () => void) {
-  return {
-    onPointerUp: (event: ReactPointerEvent<HTMLButtonElement>) => {
-      if (event.pointerType === "mouse") return
-      touchMarked = true
-      action()
-    },
-    onClick: () => {
-      if (touchMarked) {
-        touchMarked = false
-        return
-      }
-      action()
-    },
-  }
-}
+import {
+  flushProgress,
+  loadProgress,
+  loadProgressFromIndexedDB,
+  saveProgress,
+  type SavedProgress,
+} from "./storage.ts"
 
 function filterVisible(list: readonly Word[], category: string, hide: boolean, knownSet: ReadonlySet<string>): Word[] {
   return list.filter((item) => (category === "all" || item.cat === category) && (!hide || !knownSet.has(item.fi)))
@@ -76,11 +63,6 @@ function shuffled<T>(list: readonly T[]): T[] {
 }
 
 function SpeakButton({ fi, quiet, inline }: { fi: string; quiet?: boolean; inline?: boolean }) {
-  const spokeFromTouch = useRef(false)
-  const speak = (event: { stopPropagation: () => void }) => {
-    event.stopPropagation()
-    speakFinnish(fi)
-  }
   return (
     <button
       type="button"
@@ -89,19 +71,14 @@ function SpeakButton({ fi, quiet, inline }: { fi: string; quiet?: boolean; inlin
       aria-hidden={quiet ? true : undefined}
       aria-label="Произнести"
       data-phrase={mainFinnishPhrase(fi)}
-      onPointerUp={(event) => {
-        event.stopPropagation()
-        if (event.pointerType === "mouse") return
-        spokeFromTouch.current = true
-        speakFinnish(fi)
-      }}
       onClick={(event) => {
         event.stopPropagation()
-        if (spokeFromTouch.current) {
-          spokeFromTouch.current = false
-          return
+        try {
+          unlockSpeech()
+        } catch (error) {
+          console.error("speechSynthesis unlock", error)
         }
-        speak(event)
+        speakFinnish(fi)
       }}
     >
       <span aria-hidden="true">🔊</span>
@@ -169,39 +146,61 @@ function FlashCard({
   )
 }
 
+function isStandalone(): boolean {
+  try {
+    const nav = navigator as Navigator & { standalone?: boolean }
+    return window.matchMedia("(display-mode: standalone)").matches || nav.standalone === true
+  } catch {
+    return false
+  }
+}
+
 export default function App() {
   const [boot] = useState(() => loadProgress(CATEGORIES.map((item) => item.value)))
-  const progressRef = useRef<SavedProgress>(boot)
-  const [cat, setCat] = useState(boot.cat)
-  const [ruFirst, setRuFirst] = useState(boot.ruFirst)
+  const progressRef = useRef<SavedProgress>(boot.progress)
+  const [cat, setCat] = useState(boot.progress.cat)
+  const [ruFirst, setRuFirst] = useState(boot.progress.ruFirst)
   const [deck, setDeck] = useState<Word[]>(() => WORDS.slice())
   const [idx, setIdx] = useState(0)
   const [flipped, setFlipped] = useState(false)
-  const [known, setKnown] = useState<string[]>(boot.known)
-  const [hideKnown, setHideKnown] = useState(boot.hideKnown)
-  const [autoSpeak, setAutoSpeak] = useState(boot.autoSpeak)
+  const [known, setKnown] = useState<string[]>(boot.progress.known)
+  const [hideKnown, setHideKnown] = useState(boot.progress.hideKnown)
+  const [autoSpeak, setAutoSpeak] = useState(boot.progress.autoSpeak)
   const [menuOpen, setMenuOpen] = useState(false)
   const [speechHint, setSpeechHint] = useState(false)
+  const [storageFailed, setStorageFailed] = useState(boot.localFailed)
+  const [savedOnStart, setSavedOnStart] = useState(boot.savedCount)
+  const [storageLabel, setStorageLabel] = useState(boot.localFailed ? "failed" : boot.backend === "localStorage" ? "ok" : "empty")
+  const [buttonHit, setButtonHit] = useState("hit ?")
 
   const remember = (partial: Partial<SavedProgress>) => {
-    const knownList = partial.known !== undefined ? partial.known.slice() : progressRef.current.known
+    const knownList = partial.known !== undefined ? partial.known.slice() : progressRef.current.known.slice()
     const next: SavedProgress = { ...progressRef.current, ...partial, known: knownList }
     progressRef.current = next
-    if (partial.known !== undefined) setKnown(knownList)
+    if (partial.known !== undefined) setKnown(() => knownList.slice())
     if ("ruFirst" in partial) setRuFirst(next.ruFirst)
     if ("hideKnown" in partial) setHideKnown(next.hideKnown)
     if ("cat" in partial && partial.cat !== undefined) setCat(partial.cat)
     if ("autoSpeak" in partial) setAutoSpeak(next.autoSpeak)
-    try {
-      saveProgress(next)
-    } catch (error) {
-      console.error("progress save failed", error)
-    }
+    void saveProgress(next).then((result) => {
+      if (result === "failed") {
+        setStorageFailed(true)
+        setStorageLabel("failed")
+      } else if (storageFailed) {
+        setStorageFailed(false)
+        setStorageLabel("ok")
+      }
+    })
   }
 
   useEffect(() => {
-    requestPersistentStorage()
-    const flush = () => saveProgress(progressRef.current)
+    const flush = () => {
+      try {
+        flushProgress(progressRef.current)
+      } catch (error) {
+        console.error("progress flush failed", error)
+      }
+    }
     const onVisibility = () => {
       if (document.visibilityState === "hidden") flush()
     }
@@ -213,21 +212,53 @@ export default function App() {
     }
   }, [])
 
+  useEffect(() => {
+    let cancel = false
+    if (!boot.localFailed && boot.backend === "localStorage") return
+    void loadProgressFromIndexedDB(CATEGORIES.map((item) => item.value)).then((stored) => {
+      if (cancel || !stored || stored.known.length === 0) {
+        if (!cancel && boot.localFailed) {
+          setStorageFailed(true)
+          setStorageLabel("failed")
+        }
+        return
+      }
+      const merged = stored.known.slice()
+      progressRef.current = { ...progressRef.current, ...stored, known: merged }
+      setKnown(() => merged.slice())
+      setRuFirst(stored.ruFirst)
+      setHideKnown(stored.hideKnown)
+      setCat(stored.cat)
+      setAutoSpeak(stored.autoSpeak)
+      setSavedOnStart(merged.length)
+      setStorageFailed(false)
+      setStorageLabel("ok")
+      void saveProgress(progressRef.current)
+    })
+    return () => {
+      cancel = true
+    }
+  }, [boot.backend, boot.localFailed])
+
   useEffect(() => watchVoices(), [])
 
   useEffect(() => {
-    if (!speechSupported()) return
-    const unlock = () => {
-      window.removeEventListener("pointerup", unlock)
-      try {
-        unlockSpeech()
-      } catch (error) {
-        console.error("speechSynthesis unlock", error)
-      }
+    const check = () => {
+      const button = document.getElementById("know")
+      if (!button) return
+      const rect = button.getBoundingClientRect()
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+      const name = hit === button || button.contains(hit)
+        ? "hit #know"
+        : `hit ${hit?.id ? "#" + hit.id : hit ? hit.tagName.toLowerCase() + (hit.className ? "." + String(hit.className).split(" ")[0] : "") : "none"}`
+      setButtonHit(name)
     }
-    // Bubble phase, after the button handler. Capture-phase speech was cancelling the click on iOS.
-    window.addEventListener("pointerup", unlock)
-    return () => window.removeEventListener("pointerup", unlock)
+    const frame = window.requestAnimationFrame(check)
+    window.addEventListener("resize", check)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener("resize", check)
+    }
   }, [])
 
   useEffect(() => {
@@ -310,8 +341,6 @@ export default function App() {
     }
   }
 
-  const tap = (action: () => void) => tapHandlers(action)
-
   const progress = word ? `Карточка ${safeIdx + 1} из ${visible.length}.` : ""
 
   return (
@@ -383,7 +412,9 @@ export default function App() {
             </div>
           )}
         </div>
+      </section>
 
+      <div className="dock">
         <p className="progress" id="progress">
           {progress}
         </p>
@@ -392,27 +423,32 @@ export default function App() {
           {cat === "all" ? null : <SlimStat id="stats-cat" title={topicLabel} counts={topic} />}
         </section>
 
+        {storageFailed ? (
+          <p className="storage-warn" id="storage-warn" role="status">
+            Прогресс не сохраняется
+          </p>
+        ) : null}
         <div className="actions">
-          <button type="button" id="prev" {...tap(() => go(-1))} disabled={!word}>
+          <button type="button" id="prev" onClick={() => go(-1)} disabled={!word}>
             ← Назад
           </button>
           <button
             type="button"
             id="know"
             className={word && known.includes(word.fi) ? "primary is-on" : "primary"}
-            {...tap(() => mark(true))}
+            onClick={() => mark(true)}
             disabled={!word}
           >
             ✓ Знаю
           </button>
-          <button type="button" id="learn" {...tap(() => mark(false))} disabled={!word}>
+          <button type="button" id="learn" onClick={() => mark(false)} disabled={!word}>
             Ещё учу
           </button>
-          <button type="button" id="next" {...tap(() => go(1))} disabled={!word}>
+          <button type="button" id="next" onClick={() => go(1)} disabled={!word}>
             Вперёд →
           </button>
         </div>
-      </section>
+      </div>
       </div>
 
       {menuOpen ? (
@@ -509,6 +545,10 @@ export default function App() {
           Отметки «Знаю», выбранная тема и положения переключателей сохраняются в этом браузере и остаются после
           обновления страницы. На другом устройстве или в другом браузере прогресс сам не появится. В транскрипции
           ударная гласная отмечена, ударение в финском всегда на первом слоге.
+        </p>
+        <p className="diag" id="build-label">{__BUILD_LABEL__}</p>
+        <p className="diag" id="diag">
+          {isStandalone() ? "standalone" : "browser"} · storage {storageLabel} · saved {savedOnStart} · {buttonHit}
         </p>
       </div>
 

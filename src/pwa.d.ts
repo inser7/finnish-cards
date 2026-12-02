@@ -1,3 +1,5 @@
+declare const __BUILD_LABEL__: string
+
 declare module "virtual:pwa-register" {
   export function registerSW(options?: {
     immediate?: boolean
