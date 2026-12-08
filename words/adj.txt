@@ -15,6 +15,7 @@ kaunis | красивый
 helppo | лёгкий (простой)
 vaikea | трудный
 väsynyt | уставший
+nälkäinen | голодный | ня́лкяйнен
 Minulla on kiire | Я спешу
 Minulla on kylmä | Мне холодно
 nopea | быстрый | но́пеа

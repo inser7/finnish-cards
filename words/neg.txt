@@ -1,0 +1,18 @@
+# title: Отрицание
+# Формат строки: финский | русский | транскрипция
+# Транскрипция необязательна. Строки с # и пустые строки пропускаются.
+# «ei» (он/она не) уже есть как «Ei | Нет» в words/greet.txt.
+
+en | Я не | эн
+et | Ты не | эт
+emme | Мы не | э́мме, долгое mm
+ette | Вы не | э́тте, долгое tt
+eivät | Они не | э́йвят
+En ole Anna. | Я не Анна. | эн о́ле а́нна · разг.: Mä en oo Anna.
+Hän ei ole suomalainen. | Он/она не финн. | хян эй о́ле су́омалайнен · разг.: Se ei oo suomalainen.
+Me emme ole kotona. | Мы не дома. | ме э́мме о́ле ко́тона · разг.: Me ei olla kotona.
+Etkö sinä ole venäläinen? | Ты не русский? | э́ткё си́ня о́ле ве́няляйнен · разг.: Etsä oo venäläinen?
+Oletko sinä Anna? | Ты Анна? | о́летко си́ня а́нна · разг.: Ootsä Anna?
+Olen väsynyt. | Я устал. | о́лен вя́сюнют · разг.: Mä oon väsyny.
+Olen nälkäinen. | Я голоден. | о́лен ня́лкяйнен · разг.: Mä oon nälkänen.
+Oletteko te kotona? | Вы дома? | о́леттеко те ко́тона · разг.: Ootteks te kotona?
